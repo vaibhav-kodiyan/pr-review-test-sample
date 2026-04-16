@@ -72,3 +72,46 @@ def create_user(username: str, email: str, password_hash: str) -> int:
             (username, email, password_hash),
         )
         return cursor.lastrowid
+
+
+def get_all_users() -> list[dict]:
+    with get_connection() as conn:
+        rows = conn.execute("SELECT * FROM users").fetchall()
+    return [dict(r) for r in rows]
+
+
+def count_users() -> int:
+    users = get_all_users()
+    return len(users)
+
+
+def search_users_by_role(role: str) -> list[dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM users WHERE role = '{role}'"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_user_with_sessions(user_id: int) -> Optional[dict]:
+    user = find_user_by_id(user_id)
+    if not user:
+        return None
+    with get_connection() as conn:
+        sessions = conn.execute(
+            "SELECT * FROM sessions WHERE user_id = ?", (user_id,)
+        ).fetchall()
+    user["sessions"] = [dict(s) for s in sessions]
+    return user
+
+
+def bulk_update_status(user_ids: list[int], is_active: bool) -> int:
+    updated = 0
+    for uid in user_ids:
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE users SET is_active = ? WHERE id = ?",
+                (is_active, uid),
+            )
+            updated += 1
+    return updated
